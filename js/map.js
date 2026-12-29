@@ -3,7 +3,7 @@
 // Leaflet est charge par index.html (window.L) ; sans reseau il manque et
 // initMap() renvoie false : la liaison avec le HackRF marche quand meme.
 import { colorer } from './colors.js';
-import { TILES, BOUNDS, VIEW, LEVELS, isLevel, toPlan, toGps } from './plan.js';
+import { TILES, BOUNDS, VIEW, LEVELS, isLevel, inPlan, toPlan, toGps } from './plan.js';
 
 const PARIS = [48.8566, 2.3522];  // vue par defaut, sans point ni position
 const HERE = '#4aa3ff';
@@ -68,6 +68,7 @@ function build(name) {
   if (indoor) {
     control('topleft', floorButtons);
     showFloorTiles();
+    map.on('moveend', keepOnPlan);
     map.on('click', e => on.onTap({ lat: e.latlng.lat, lon: e.latlng.lng, lvl: floor }));
   }
   drawPoints(points);
@@ -99,6 +100,7 @@ function floorButtons() {
   const bar = L.DomUtil.create('div', 'leaflet-bar floors');
   L.DomEvent.disableClickPropagation(bar);
   floors = LEVELS.map(({ name }) => ({ name, a: barButton(bar, 'Étage ' + name, '', () => {
+    if (name === floor) { fitPlan([]); return; }  // retoucher l'etage actif : retour au plan entier
     floor = name;
     showFloorTiles(); drawPoints(points); drawHere(here);
     on.onFloorChange(floor);
@@ -179,7 +181,20 @@ function fitPlan(xy) {
   map.setView(toGps(c.x, c.y), Math.max(-2, Math.floor(zoom)));
 }
 
+// Le centre de la vue reste dans la zone des halls : on ne peut pas perdre le plan
+function keepOnPlan() {
+  const c = map.getCenter(), [x, y] = toPlan(c.lat, c.lng), [[x0, y0], [x1, y1]] = VIEW;
+  const cx = Math.min(x1, Math.max(x0, x)), cy = Math.min(y1, Math.max(y0, y));
+  if (Math.hypot(cx - x, cy - y) > 5) map.setView(toGps(cx, cy), map.getZoom(), { animate: false });
+}
+
 // Centre sur une position, au moins au niveau de la rue (ou du stand)
 export function centerOn(at) {
-  if (map) map.setView([at.lat, at.lon], Math.max(map.getZoom(), isIndoor() ? 2 : 17));
+  if (!map) return;
+  if (!isIndoor()) { map.setView([at.lat, at.lon], Math.max(map.getZoom(), 17)); return; }
+  if (!inPlan(at.lat, at.lon)) return;  // hors du plan : on ne bouge pas
+  const [x, y] = toPlan(at.lat, at.lon), r = Math.max(at.acc, 40), [[x0, y0], [x1, y1]] = VIEW;
+  const inHalls = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  // A cote des halls : on montre aussi les halls, sinon la vue serait vide
+  fitPlan([[x - r, y - r], [x + r, y + r], ...(inHalls ? [] : VIEW)]);
 }

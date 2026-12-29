@@ -184,6 +184,7 @@ function showPlace() {
   else if (at && at === tap) text = 'Étage ' + tap.lvl + ' : restez sur place, mesure encore ' + Math.ceil((TAP_MAX_AGE - (Date.now() - tap.t)) / 1000) + ' s';
   else if (at) text = 'GPS ' + acc + ', étage ' + at.lvl + ' : mesure automatique. Touchez le plan pour être plus précis';
   else if (fresh(gps, FIX_MAX_AGE) && inPlan(gps.lat, gps.lon)) text = 'GPS trop imprécis (' + acc + ') : touchez le plan là où vous êtes';
+  else if (fresh(gps, FIX_MAX_AGE)) text = 'Le GPS vous situe hors du plan (' + acc + ') : touchez le plan là où vous êtes';
   else text = 'Touchez le plan là où vous êtes pour noter une mesure';
   $('geoMsg').textContent = text;
 }
