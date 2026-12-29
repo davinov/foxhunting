@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chasse SDR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#111418">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<main>
+  <header><h1>Chasse SDR</h1><span id="conn" class="off">déconnecté</span></header>
+
+  <div id="link">
+    <button id="bUsb" hidden>Connecter le HackRF</button>
+    <div class="msg" id="linkMsg"></div>
+    <div class="msg">Avec un PortaPack : passez d’abord en mode HackRF sur son écran.</div>
+  </div>
+
+  <div class="radio">
+    <label>Fréquence (MHz)<input type="number" id="freq" min="2" max="6000" step="any" inputmode="decimal"></label>
+    <label>Largeur du canal<select id="bw">
+      <option value="5000">5 kHz (porteuse, CW)</option>
+      <option value="12500">12,5 kHz (FM étroite)</option>
+      <option value="25000">25 kHz (FM)</option>
+      <option value="125000">125 kHz (LoRa)</option>
+      <option value="250000">250 kHz (LoRa, OOK)</option>
+      <option value="500000">500 kHz</option>
+    </select></label>
+  </div>
+  <canvas id="spec" role="img" aria-label="Spectre autour du canal. Toucher un pic règle la fréquence."></canvas>
+  <div class="msg" id="warn" role="status"></div>
+
+  <section id="big">
+    <div id="rssi">--<small> dBm env.</small></div>
+    <div id="lvl">En attente de signal…</div>
+    <div id="trend"></div>
+  </section>
+
+  <div class="grid">
+    <div class="cell"><b id="snr">--</b><span>SNR (dB)</span></div>
+    <div class="cell"><b id="age">--</b><span>dernier signal</span></div>
+    <div class="cell"><b id="count">0</b><span>détections</span></div>
+  </div>
+
+  <canvas id="chart"></canvas>
+
+  <div class="opts">
+    <label><input type="checkbox" id="vib"> Vibration</label>
+    <label><input type="checkbox" id="beep"> Bip</label>
+    <label><input type="checkbox" id="awake" checked> Écran allumé</label>
+  </div>
+
+  <details><summary>Réglages avancés</summary><div class="radio">
+    <label>Seuil de détection (SNR, dB)<input type="number" id="min" min="3" max="60" step="any"></label>
+    <label>Correction du niveau (dB)<input type="number" id="cal" min="-60" max="60" step="any"></label>
+    <label><input type="checkbox" id="amp"> Ampli RF +11 dB (signal faible, jamais près d’un émetteur)</label>
+  </div></details>
+
+  <div id="map"></div>
+  <div class="msg" id="geoMsg"></div>
+  <button class="sub" id="manage">Gérer les points enregistrés</button>
+  <button class="sub" id="clear">Effacer l’historique et les positions</button>
+
+  <dialog id="pts">
+    <header><h2>Points enregistrés <span id="ptsN"></span></h2><button id="ptsClose" aria-label="Fermer">✕</button></header>
+    <div class="row"><button id="exp">Exporter</button><button id="imp">Importer</button></div>
+    <input type="file" id="impFile" accept=".json,application/json" hidden>
+    <div class="msg" id="ptsMsg"></div>
+    <ol id="ptsList"></ol>
+  </dialog>
+
+  <footer id="info"></footer>
+</main>
+</body>
+</html>
