@@ -3,6 +3,7 @@
 import { $, fmtWhen } from './util.js';
 import { colorer } from './colors.js';
 import { state, save, MAX_POINTS } from './store.js';
+import { isLevel } from './plan.js';
 
 let onChange = () => {};
 const msg = t => { $('ptsMsg').textContent = t; };
@@ -32,9 +33,9 @@ function render() {
   const col = colorer(points.map(p => p.r));
   $('ptsList').replaceChildren(...points.slice().reverse().map(p => {  // les plus recents en haut
     const li = document.createElement('li');
-    // Que des nombres (verifies a l'import) et une date formatee : pas d'injection possible
+    // Que des nombres et un etage connu (verifies a l'import), et une date formatee : pas d'injection possible
     li.innerHTML = '<i style="background:' + col(p.r) + '"></i><div><b>' + Math.round(p.r) + ' dBm</b> · SNR '
-      + p.snr.toFixed(1) + ' · ±' + p.acc + ' m<small>' + fmtWhen(p.t) + ' · '
+      + p.snr.toFixed(1) + (p.lvl ? ' · étage ' + p.lvl : '') + ' · ±' + p.acc + ' m' + '<small>' + fmtWhen(p.t) + ' · '
       + p.lat.toFixed(5) + ', ' + p.lon.toFixed(5) + '</small></div><button>Supprimer</button>';
     li.querySelector('button').addEventListener('click', () => remove(p));
     return li;
@@ -62,7 +63,8 @@ const num = v => typeof v === 'number' && isFinite(v);
 const valid = p => p && num(p.t) && num(p.lat) && num(p.lon) && num(p.r)
   && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
 const clean = p => ({ t: p.t, lat: p.lat, lon: p.lon, acc: num(p.acc) ? Math.round(p.acc) : 0,
-                      r: p.r, snr: num(p.snr) ? p.snr : 0 });
+                      r: p.r, snr: num(p.snr) ? p.snr : 0,
+                      ...(isLevel(p.lvl) && { lvl: p.lvl }) });
 
 async function importPoints(e) {
   const f = e.target.files[0];
@@ -77,7 +79,7 @@ async function importPoints(e) {
       && !confirm('Ces points viennent de la cible ' + d.target + ', la fréquence actuelle est ' + state.freq + ' MHz. Importer quand même ?')) return;
 
   // Fusion sans doublons (meme heure et meme lieu), dans l'ordre chronologique
-  const key = p => p.t + ',' + p.lat + ',' + p.lon, seen = new Set(state.points.map(key));
+  const key = p => p.t + ',' + p.lat + ',' + p.lon + ',' + p.lvl, seen = new Set(state.points.map(key));
   const added = good.filter(p => !seen.has(key(p)) && seen.add(key(p)));
   state.points = [...state.points, ...added].sort((a, b) => a.t - b.t).slice(-MAX_POINTS);
   commit(true);

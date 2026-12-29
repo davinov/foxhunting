@@ -14,8 +14,9 @@ export const state = {
   amp: saved.amp || false,          // ampli RF du HackRF
   prevRssi: saved.prevRssi ?? null, // niveau de la detection precedente, pour la tendance
   hist: saved.hist || [],           // { t, r } : le graphique
-  points: saved.points || [],       // { t, lat, lon, acc, r, snr } : la carte
+  points: saved.points || [],       // { t, lat, lon, acc, r, snr, lvl? } : la carte (lvl : etage du plan interieur)
   base: saved.base || 'Plan',       // fond de carte choisi
+  floor: saved.floor || '0',        // etage montre sur le plan interieur
 };
 
 export function save() {

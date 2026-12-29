@@ -49,6 +49,9 @@ details { margin-top:10px; color:var(--dim); font-size:.9rem; }
 #map { width:100%; height:360px; margin-top:18px; border-radius:12px; background:var(--card); }
 .leaflet-bar a.locate { display:flex; align-items:center; justify-content:center; }
 .leaflet-bar a.locate svg { width:18px; height:18px; }
+.leaflet-bar.floors a { width:auto; min-width:34px; height:34px; padding:0 6px; line-height:34px; }
+.leaflet-bar.floors a.on { background:#2e86de; color:#fff; }
+.leaflet-bar.floors small { margin-left:6px; padding:1px 4px; border-radius:4px; color:#fff; font-size:11px; }
 .legend { background:#1c2128dd; color:var(--txt); padding:4px 8px 3px; border-radius:6px; font-size:11px;
           display:flex; flex-wrap:wrap; justify-content:space-between; width:130px; }
 .legend i { flex-basis:100%; height:8px; border-radius:4px; margin-bottom:2px;

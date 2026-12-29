@@ -7,15 +7,18 @@ import { drawSpectrum, offsetAt } from './spectrum.js';
 import * as radio from './hackrf.js';
 import * as geo from './geo.js';
 import * as map from './map.js';
+import { inPlan } from './plan.js';
 import { initPoints, refreshPoints } from './points.js';
 import { unlockAudio, beep, buzz, canKeepAwake, keepAwake } from './feedback.js';
 
 const SILENT_MS = 3500;     // sans mesure depuis ce temps : on le signale
 const FIX_MAX_AGE = 30000;  // position trop vieille pour noter un point
+const TAP_MAX_AGE = 10000;  // position touchee sur le plan : on a pu repartir ensuite
+const INDOOR_ACC = 20;      // sur le plan, un GPS moins precis (m) ne note pas de point
 const STALE_S = 5;          // le grand chiffre n'est plus actuel
-const MOVE_M = 5;           // en dessous, on est "au meme endroit"
+const MOVE_M = 5;           // en dessous (ou sous la moitie de l'imprecision), on est "au meme endroit"
 
-let here = null, lastMeasure = 0, lastSeen = 0, count = 0;
+let gps = null, tap = null, geoError = '', lastMeasure = 0, lastSeen = 0, count = 0;
 
 function setConn(text, off) {
   $('conn').textContent = text;
@@ -111,13 +114,25 @@ function onDetection(r) {
   save();
 }
 
+// Position a noter avec une mesure, ou null. Sur le plan interieur : l'endroit
+// touche s'il est recent, sinon le GPS s'il est assez precis, a l'etage affiche.
+const fresh = (at, max) => at && Date.now() - at.t < max;
+function spot() {
+  if (!map.isIndoor()) return fresh(gps, FIX_MAX_AGE) ? gps : null;
+  if (fresh(tap, TAP_MAX_AGE)) return tap;
+  return fresh(gps, FIX_MAX_AGE) && gps.acc <= INDOOR_ACC && inPlan(gps.lat, gps.lon) ? { ...gps, lvl: state.floor } : null;
+}
+const showHere = () => map.drawHere(map.isIndoor() && fresh(tap, TAP_MAX_AGE) ? tap : gps);
+
 // Un signal continu donne deux mesures par seconde : sur place, on ne garde
 // que la plus forte. Un nouveau point demande d'avoir bouge.
 function recordPoint(r) {
-  if (!here || Date.now() - here.t > FIX_MAX_AGE) return;
-  const p = { t: Date.now(), lat: here.lat, lon: here.lon, acc: Math.round(here.acc), r, snr: +$('snr').textContent };
+  const here = spot();
+  if (!here) return;
+  const p = { t: Date.now(), lat: here.lat, lon: here.lon, acc: Math.round(here.acc), r, snr: +$('snr').textContent,
+              ...(here.lvl && { lvl: here.lvl }) };
   const last = state.points[state.points.length - 1];
-  if (last && geo.distance(last, p) < MOVE_M) {
+  if (last && last.lvl === p.lvl && geo.distance(last, p) < Math.max(MOVE_M, p.acc / 2)) {
     if (r <= last.r) return;
     // On garde le lieu d'origine, sinon la reference glisserait avec nous
     Object.assign(last, { t: p.t, r, snr: p.snr });
@@ -139,6 +154,7 @@ function tick() {
     $('age').textContent = fmtAge(age);
     $('age').className = $('big').className = age > STALE_S ? 'stale' : '';
   }
+  if (map.isIndoor()) { showHere(); showPlace(); }
   redrawChart();
 }
 
@@ -150,38 +166,57 @@ keepAwake($('awake').checked);
 
 // --- GPS et carte ---
 function onFix(fix) {
-  here = fix;
-  $('geoMsg').textContent = 'Position à ±' + Math.round(here.acc) + ' m · ' + state.points.length + ' points';
-  map.drawHere(here);
+  gps = fix;
+  showHere(); showPlace();
 }
-const onGeoError = e => { $('geoMsg').textContent = 'GPS indisponible : ' + e.message; };
+const onGeoError = e => { geoError = 'GPS indisponible : ' + e.message; showPlace(); };
+
+// Plan interieur : on touche l'endroit ou l'on est, et on attend un signal
+function onTap(at) {
+  tap = { ...at, acc: 3, t: Date.now() };
+  showHere(); showPlace();
+}
+
+function showPlace() {
+  const at = spot(), acc = gps && '±' + Math.round(gps.acc) + ' m';
+  let text;
+  if (!map.isIndoor()) text = gps ? 'Position à ' + acc + ' · ' + state.points.length + ' points' : geoError;
+  else if (at && at === tap) text = 'Étage ' + tap.lvl + ' : restez sur place, mesure encore ' + Math.ceil((TAP_MAX_AGE - (Date.now() - tap.t)) / 1000) + ' s';
+  else if (at) text = 'GPS ' + acc + ', étage ' + at.lvl + ' : mesure automatique. Touchez le plan pour être plus précis';
+  else if (fresh(gps, FIX_MAX_AGE) && inPlan(gps.lat, gps.lon)) text = 'GPS trop imprécis (' + acc + ') : touchez le plan là où vous êtes';
+  else text = 'Touchez le plan là où vous êtes pour noter une mesure';
+  $('geoMsg').textContent = text;
+}
 
 function locate() {
   if (!geo.hasGeo) return;
+  if (gps) map.centerOn(gps);  // tout de suite, puis mieux si une position plus fraiche arrive
   $('geoMsg').textContent = 'Recherche de la position précise…';
   geo.freshPosition(fix => { onFix(fix); map.centerOn(fix); }, onGeoError);
 }
 
 const mapOk = map.initMap($('map'), {
-  base: state.base,
-  onBaseChange(name) { state.base = name; save(); },
+  base: state.base, floor: state.floor,
+  onBaseChange(name) { state.base = name; save(); showHere(); showPlace(); },
+  onFloorChange(name) { state.floor = name; save(); showPlace(); },
+  onTap,
   onLocate: locate,
 });
-if (mapOk) { map.drawPoints(state.points); map.fitAll(state.points, here); }
+if (mapOk) { map.drawPoints(state.points); map.fitAll(state.points, gps); }
 else $('geoMsg').textContent = 'Carte indisponible (pas de réseau)';
 
 if (geo.hasGeo) geo.watchPosition(onFix, onGeoError);
-else $('geoMsg').textContent = 'GPS indisponible sur ce navigateur';
+else { geoError = 'GPS indisponible sur ce navigateur'; showPlace(); }
 
 initPoints(fit => {
   map.drawPoints(state.points);
-  if (fit) map.fitAll(state.points, here);
+  if (fit) map.fitAll(state.points, gps);
 });
 
 function clearAll() {
   state.hist = []; state.points = []; state.prevRssi = null;
   save(); redrawChart();
-  map.drawPoints(state.points); map.fitAll(state.points, here);
+  map.drawPoints(state.points); map.fitAll(state.points, gps);
 }
 $('clear').addEventListener('click', () => {
   if (confirm('Effacer l’historique et les positions enregistrées ?')) clearAll();

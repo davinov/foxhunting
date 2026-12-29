@@ -61,4 +61,14 @@ for (const bw of [5000, 25000, 500000]) {   // du bruit seul ne doit pas passer 
 hiss = 2e-5;
 const quiet = await run(null, 700);          // long calme : le gain remonte
 assert.ok(quiet.at(-1).gain > quiet[0].gain);
+
+// Plan du 40C3 : valeurs de reference calculees avec pyproj et la projection de c3nav
+const { toPlan, toGps, inPlan } = await import('./js/plan.js');
+for (const [x, y, lat, lon] of [[445.66, 294.87, 53.56118987110831, 9.977340301923071],
+                                [765, 420, 53.56036709246075, 9.982323239052015]]) {
+  const [px, py] = toPlan(lat, lon), [la, lo] = toGps(px, py);
+  near(px, x, 0.05, 'x'); near(py, y, 0.05, 'y'); near(la, lat, 1e-9, 'lat'); near(lo, lon, 1e-9, 'lon');
+  assert.ok(inPlan(lat, lon));
+}
+assert.ok(!inPlan(48.86, 2.35));
 console.log('OK');
