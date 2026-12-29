@@ -32,6 +32,8 @@ Open the layer menu at the top right of the map and choose "40C3". The plan come
 The plan also shows your GPS position. If the phone reports 20 m or better, points are saved without a tap,
 on the floor you selected. GPS does not know the floor, so change it when you take the stairs. A tap always wins for 10 seconds.
 
+Untick "GPS" under the chart to turn it off. Then only taps save points on the plan.
+
 A web page cannot read WiFi networks, so it cannot use c3nav WiFi positioning. The c3nav Android app can: use it to see where
 you are, then tap the same place here.
 

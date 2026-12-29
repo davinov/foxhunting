@@ -166,10 +166,11 @@ keepAwake($('awake').checked);
 
 // --- GPS et carte ---
 function onFix(fix) {
+  if (!state.gps) return;  // reponse arrivee apres l'arret du GPS
   gps = fix;
   showHere(); showPlace();
 }
-const onGeoError = e => { geoError = 'GPS indisponible : ' + e.message; showPlace(); };
+const onGeoError = e => { if (!state.gps) return; geoError = 'GPS indisponible : ' + e.message; showPlace(); };
 
 // Plan interieur : on touche l'endroit ou l'on est, et on attend un signal
 function onTap(at) {
@@ -190,10 +191,10 @@ function showPlace() {
 }
 
 function locate() {
-  if (!geo.hasGeo) return;
+  if (!geo.hasGeo || !state.gps) return;
   if (gps) map.centerOn(gps);  // tout de suite, puis mieux si une position plus fraiche arrive
   $('geoMsg').textContent = 'Recherche de la position précise…';
-  geo.freshPosition(fix => { onFix(fix); map.centerOn(fix); }, onGeoError);
+  geo.freshPosition(fix => { onFix(fix); if (state.gps) map.centerOn(fix); }, onGeoError);
 }
 
 const mapOk = map.initMap($('map'), {
@@ -206,7 +207,20 @@ const mapOk = map.initMap($('map'), {
 if (mapOk) { map.drawPoints(state.points); map.fitAll(state.points, gps); }
 else $('geoMsg').textContent = 'Carte indisponible (pas de réseau)';
 
-if (geo.hasGeo) geo.watchPosition(onFix, onGeoError);
+// GPS au choix : dans les halls il gene plus qu'il n'aide
+let watch = null;
+function setGps(on) {
+  state.gps = on;
+  document.body.classList.toggle('no-gps', !on);  // cache le bouton "ma position"
+  if (watch !== null) { geo.stopWatch(watch); watch = null; }
+  gps = null; geoError = on ? '' : 'GPS désactivé';
+  if (on) watch = geo.watchPosition(onFix, onGeoError);
+  showHere(); showPlace();
+}
+$('gps').checked = state.gps;
+$('gps').parentElement.hidden = !geo.hasGeo;
+$('gps').addEventListener('change', e => { setGps(e.target.checked); save(); });
+if (geo.hasGeo) setGps(state.gps);
 else { geoError = 'GPS indisponible sur ce navigateur'; showPlace(); }
 
 initPoints(fit => {

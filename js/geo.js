@@ -5,9 +5,11 @@ const toHere = p => ({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.c
 
 // Suivi continu (une position de moins de 5 s suffit)
 export function watchPosition(onFix, onError) {
-  navigator.geolocation.watchPosition(p => onFix(toHere(p)), onError,
+  return navigator.geolocation.watchPosition(p => onFix(toHere(p)), onError,
                                       { enableHighAccuracy: true, maximumAge: 5000 });
 }
+
+export const stopWatch = id => navigator.geolocation.clearWatch(id);
 
 // Position fraiche, sans cache, a la demande
 export function freshPosition(onFix, onError) {

@@ -12,6 +12,7 @@ export const state = {
   min: saved.min ?? 10,             // SNR minimum pour compter une detection, dB
   cal: saved.cal ?? 0,              // correction du niveau affiche, dB
   amp: saved.amp || false,          // ampli RF du HackRF
+  gps: saved.gps ?? true,           // suivre la position GPS
   prevRssi: saved.prevRssi ?? null, // niveau de la detection precedente, pour la tendance
   hist: saved.hist || [],           // { t, r } : le graphique
   points: saved.points || [],       // { t, lat, lon, acc, r, snr, lvl? } : la carte (lvl : etage du plan interieur)
